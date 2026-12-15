@@ -12,6 +12,53 @@ const nouns=[['house','البيت','el-beet','m',2],['book','الكتاب','el-k
 for(const n of nouns)for(const r of ['Big','Small','New','Good','Beautiful','Clean','Dirty','Expensive','Cheap','Old (object)']){let w=V.find(x=>x[1]===r+' ('+n[3]+')');if(!w)continue;let l=Math.max(n[4],w[0]),e='The '+n[0]+' is '+r.toLowerCase().replace(' (object)','')+'.';gen(l,e,n[1]+' '+w[2],n[2]+' '+w[3],'Noun agreement');gen(4,'Where is the '+n[0]+'?',n[1]+' فين؟',n[2]+' feen?','Questions');}
 const objects=[['a car','ʿarabeyya'],['a book','ketāb'],['a phone','telefōn'],['a computer','kombyūter'],['money','felūs'],['time','waʾt'],['a passport','bāsbōr'],['a ticket','tazkara'],['a bag','shanṭa'],['a key','meftāḥ']];for(const v of V.filter(x=>x[0]===4&&/^(I|You|He|She|We|They) (have|has|do not have|does not have)/.test(x[1])))for(const [e,t] of objects){let w=find(t);if(w)gen(4,v[1]+' '+e+'.',v[2]+' '+w[2],v[3]+' '+w[3],'Having and not having')}
 for(const n of nouns.filter(x=>x[4]<=3)){let types=V.filter(x=>x[0]===3&&x[1].endsWith('['+n[3]+' object]')&&!x[1].startsWith('Belonging'));for(const w of types){let e=w[1].split(' [')[0];gen(3,'The '+n[0]+' is '+e.toLowerCase()+'.',n[1]+' '+w[2],n[2]+' '+w[3],'Ownership')}}
+
+// Lesson 4: expandable, semantically curated sentence patterns.
+{
+ const existing=new Set(bank.map(x=>x[1]+'|'+x[3]));
+ const add=(e,a,t,tag)=>{let k=e+'|'+t;if(!existing.has(k)){existing.add(k);gen(4,e,a,t,tag)}};
+ const w=t=>{let x=find(t);if(!x)throw Error('Missing vocabulary '+t);return x};
+ const adj=(root,g)=>{let x=V.find(x=>x[1]===root+' ('+g+')');if(!x)throw Error('Missing adjective '+root+' '+g);return x};
+ const [and,but,not,or,cause]=['we-','bass','mesh','walla','ʿashān'].map(w);
+ const gloss=x=>({'Sad / Upset':'sad','Feeling cold':'cold','Feeling hot':'hot'}[x]||x.toLowerCase());
+ const groups={
+ and:[['Hungry','Thirsty'],['Tired','Sleepy'],['Tired','Sick'],['Happy','Comfortable'],['Sad / Upset','Afraid'],['Busy','Tired'],['Sick','Weak'],['Hungry','Tired']],
+ contrast:[['Tired','Sick'],['Thirsty','Hungry'],['Sleepy','Tired'],['Busy','Ready'],['Sad / Upset','Angry'],['Afraid','Angry'],['Hungry','Thirsty'],['Sick','Tired']],
+ but:[['Tired','Happy'],['Busy','Happy'],['Sick','Comfortable'],['Sleepy','Ready']],
+ cause:[['Tired','Sick'],['Weak','Sick'],['Sad / Upset','Sick']],
+ choice:[['Hungry','Thirsty'],['Tired','Sleepy'],['Feeling cold','Feeling hot'],['Happy','Sad / Upset']]
+ };
+ const subjects=[...persons,['My brother',w('akhūya')[2],'akhūya','m','is'],['My sister',w('okhti')[2],'okhti','f','is'],['My daughters',w('banāti')[2],'banāti','pl','are']];
+ for(const [label,ar,tr,g,verb] of subjects){
+  const en=label.replace(/ \((m|f|pl)\)$/,'');const suffix=label.slice(en.length);
+  for(const [kind,pairs] of Object.entries(groups))for(const [a,b] of pairs)for(const [x,y] of (kind==='and'?[[a,b],[b,a]]:[[a,b]])){
+   const u=adj(x,g),v=adj(y,g), head=en+' '+verb+' '+gloss(x), A=ar+' '+u[2], T=tr+' '+u[3];
+   if(kind==='and')add(head+' and '+gloss(y)+'.'+suffix,A+' '+and[2]+v[2],T+' '+and[3]+v[3],'Compound descriptions');
+   if(kind==='contrast')add(head+' but not '+gloss(y)+'.'+suffix,A+' '+but[2]+' '+not[2]+' '+v[2],T+' '+but[3]+' '+not[3]+' '+v[3],'Compound descriptions');
+   if(kind==='but')add(head+' but '+gloss(y)+'.'+suffix,A+' '+but[2]+' '+v[2],T+' '+but[3]+' '+v[3],'Compound descriptions');
+   if(kind==='cause'&&persons.some(p=>p[0]===label))add(head+' because '+(en==='I'?'I':en.toLowerCase())+' '+verb+' '+gloss(y)+'.'+suffix,A+' '+cause[2]+' '+ar+' '+v[2],T+' '+cause[3]+' '+tr+' '+v[3],'Compound descriptions');
+   if(kind==='choice'&&en!=='I')add(verb[0].toUpperCase()+verb.slice(1)+' '+en.toLowerCase()+' '+gloss(x)+' or '+gloss(y)+'?'+suffix,A+' '+or[2]+' '+v[2]+'؟',T+' '+or[3]+' '+v[3]+'?','Compound descriptions');
+  }
+ }
+ const physical=[['door','bāb','el-bāb','m'],['window','shebbāk','esh-shebbāk','m'],['bag','shanṭa','esh-shanṭa','f'],['book','ketāb','el-ketāb','m']];
+ const places=[['restaurant','maṭʿam','el-maṭʿam','m'],['shop','maḥal','el-maḥal','m'],['café','kāfēh','el-kāfēh','m'],['bank','benk','el-benk','m'],['office','maktab','el-maktab','m'],['pharmacy','ṣaydāleyya','eṣ-ṣaydāleyya','f'],['hospital','mostashfa','el-mostashfa','f'],['school','madrasa','el-madrasa','f']];
+ const noun=n=>['ال'+w(n[1])[2],n[2]];
+ for(const n of [...physical,...places]){
+  const [a,t]=noun(n);
+  for(const root of ['Open','Closed',...(places.includes(n)?['Open for business','Closed for business']:[])]){
+   const v=adj(root,n[3]),desc=root.toLowerCase(),tag=root.includes('business')?'Business availability':'Open and closed';
+   for(const [neg,q] of [[false,false],[false,true],[true,false]]){
+    const e=(q?'Is the ':'The ')+n[0]+(q?' ':' is ')+(neg?'not ':'')+desc+(q?'?':'.');
+    add(e,a+' '+(neg?not[2]+' ':'')+v[2]+(q?'؟':''),t+' '+(neg?not[3]+' ':'')+v[3]+(q?'?':''),tag)
+   }
+  }
+ }
+ for(const [p,b] of [[physical[0],places[1]],[physical[1],places[5]],[physical[0],places[0]],[physical[1],places[4]]])for(const [x,y] of [['Open','Closed for business'],['Closed','Open for business']]){
+   const [a,t]=noun(p),[aa,tt]=noun(b),u=adj(x,p[3]),v=adj(y,b[3]);
+   add('The '+p[0]+' is '+x.toLowerCase()+', but the '+b[0]+' is '+y.toLowerCase()+'.',a+' '+u[2]+' '+but[2]+' '+aa+' '+v[2],t+' '+u[3]+' '+but[3]+' '+tt+' '+v[3],'Open and closed contrasts')
+ }
+}
+
 const unique=[...new Map(bank.map(x=>[x[1]+'|'+x[3],x])).values()];let queue=[],idx=0,points=0,answered=false,current,mode,selected=[];const legacyKeys={'el-kotob di mesh betāʿtna':'el-kotob dol mesh betūʿna','el-hedūm di betāʿtna':'el-hedūm dol betūʿna','el-hedūm di betāʿet meen?':'el-hedūm dol betūʿ meen?'};const key=q=>q[1]+'|'+(legacyKeys[q[3]]||q[3]);function stats(){let a=Object.values(hist);$('stats').textContent=`${unique.length} sentence targets · ${a.reduce((s,x)=>s+x.total,0)} answers recorded · ${a.filter(x=>x.last===false).length} missed targets`};stats();$('vc').textContent=V.length+' entries';function vocab(){let s=$('search').value.toLowerCase();$('vocab').innerHTML=V.filter(x=>x.slice(1).join(' ').toLowerCase().includes(s)).map(x=>`<div><small>Lesson ${x[0]} · ${esc(x[1])}</small><br><b>${esc(x[3])}</b> · <span class="ar" lang="ar">${esc(x[2])}</span></div>`).join('')};$('search').oninput=vocab;vocab();$('reset').onclick=()=>{if(confirm('Reset all saved practice results?')){hist={};save();stats()}};
 $('start').onclick=()=>{let l=+$('level').value;let pool=shuffle(unique.filter(q=>$('latest').checked?q[0]===l:q[0]<=l));if($('review').checked)pool.sort((a,b)=>Number(hist[key(b)]?.last===false)-Number(hist[key(a)]?.last===false));queue=pool.slice(0,+$('length').value);if(!queue.length){$('diagnostic').style.display='block';$('diagnostic').textContent='No exercises found for these settings.';return}idx=points=0;$('settings').classList.add('hidden');$('quiz').classList.remove('hidden');show();$('quiz').scrollIntoView({block:'start'})};function finish(){ $('quiz').classList.add('hidden');$('settings').classList.remove('hidden');stats();$('stats').textContent=`Session: ${points}/${idx+(answered?1:0)} correct. `+$('stats').textContent};$('quit').onclick=finish;$('next').onclick=()=>{if(idx+1>=queue.length){finish();return}idx++;show()};
 function grade(ok){if(answered)return;answered=true;points+=+ok;let k=key(current),h=hist[k]||{total:0,correct:0};h.total++;h.correct+=+ok;h.last=ok;hist[k]=h;save();$('score').textContent=points+' correct';$('bar').style.width=((idx+1)/queue.length*100)+'%';$('feedback').innerHTML=`<b>${ok?'Correct!':'Review the target answer'}</b>${pair(current[2],current[3])}<p class="muted">Say the complete sentence aloud once more.</p>`;$('next').classList.remove('hidden');$('next').textContent=idx+1===queue.length?'Finish':'Next';$('choices').querySelectorAll('button').forEach(b=>b.disabled=true)}
