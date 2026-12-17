@@ -59,6 +59,105 @@ for(const n of nouns.filter(x=>x[4]<=3)){let types=V.filter(x=>x[0]===3&&x[1].en
  }
 }
 
+
+// Lesson 4: people versus objects (old/new), and importance in everyday contexts.
+{
+ const existing=new Set(bank.map(x=>x[1]+'|'+x[3]));
+ const add=(e,a,t,tag)=>{let k=e+'|'+t;if(!existing.has(k)){existing.add(k);gen(4,e,a,t,tag)}};
+ const w=t=>{let x=find(t);if(!x)throw Error('Missing vocabulary '+t);return x};
+ const adj=(root,g)=>{let x=V.find(x=>x[1]===root+' ('+g+')');if(!x)throw Error('Missing adjective '+root+' '+g);return x};
+ const old='Old (object)', oldHuman='Old (person)', oldTag='Old people and objects', impTag='Importance and appointments';
+ const obj=(label,tr,g)=>({label,tr,g,ar:w(tr)[2]});
+ const possessions=[obj('car','ʿarabeyya','f'),obj('house','beet','m'),obj('book','ketāb','m'),obj('phone','telefōn','m'),obj('bag','shanṭa','f'),obj('computer','kombyūter','m'),obj('shirt','ʾameeṣ','m'),obj('wallet','maḥfaẓa','f')];
+ const elderly=[['man','rāgel','er-rāgel','m','ʿando','maʿandūsh'],['woman','sett','es-sett','f','ʿandaha','maʿandahāsh']];
+ const phrase=(n,root)=>{let u=adj(root,n.g);return [n.ar+' '+u[2],n.tr+' '+u[3]]};
+ for(const [label,tr,def,g,have,notHave] of elderly){
+  const person=adj(oldHuman,g),a='ال'+w(tr)[2]+' ال'+person[2],t=def+' el-'+person[3],h=w(have),nh=w(notHave);
+  for(const n of possessions)for(const root of [old,'New']){
+   const desc=root===old?'old':'new',article=root===old?'an':'a',[oa,ot]=phrase(n,root);
+   add('The old '+label+' has '+article+' '+desc+' '+n.label+'.',a+' '+h[2]+' '+oa,t+' '+h[3]+' '+ot,oldTag);
+   if(['car','phone','bag','house'].includes(n.label)){
+    add('Does the old '+label+' have '+article+' '+desc+' '+n.label+'?',a+' '+h[2]+' '+oa+'؟',t+' '+h[3]+' '+ot+'?',oldTag);
+    if(root===old)add('The old '+label+' does not have an old '+n.label+'.',a+' '+nh[2]+' '+oa,t+' '+nh[3]+' '+ot,oldTag);
+   }
+  }
+  for(const [i,j] of [[0,3],[1,0],[2,4],[3,5]]){
+   const n=possessions[i],m=possessions[j],[oa,ot]=phrase(n,old),[na,nt]=phrase(m,'New');
+   add('The old '+label+' has an old '+n.label+', but has a new '+m.label+'.',a+' '+h[2]+' '+oa+' بس '+h[2]+' '+na,t+' '+h[3]+' '+ot+' bass '+h[3]+' '+nt,oldTag);
+  }
+  for(const root of ['Strong','Happy','Busy','Sick']){
+   const u=adj(root,g);
+   add('The old '+label+' is '+root.toLowerCase()+'.',a+' '+u[2],t+' '+u[3],oldTag);
+  }
+  {
+   const u=adj('Strong',g);
+   add('The '+label+' is old but strong.','ال'+w(tr)[2]+' '+person[2]+' بس '+u[2],def+' '+person[3]+' bass '+u[3],oldTag);
+  }
+ }
+ const holders=[['I','ʿandi','maʿandeesh'],['You (m)','ʿandak','maʿandaksh'],['You (f)','ʿandek','maʿandekeesh'],['He','ʿando','maʿandūsh'],['She','ʿandaha','maʿandahāsh'],['We','ʿandena','maʿandenāsh'],['You (pl)','ʿandokom','maʿandokūsh'],['They','ʿandohom','maʿandohomsh']];
+ const labelParts=label=>{const en=label.replace(/ \((m|f|pl)\)$/,'');return [en,label.slice(en.length),['He','She'].includes(en)?'has':'have']};
+ for(const [label,tr] of holders){
+  const [en,suffix,verb]=labelParts(label),h=w(tr);
+  for(const i of [0,1,2,3]){
+   const n=possessions[i],[a,t]=phrase(n,old);
+   add(en+' '+verb+' an old '+n.label+'.'+suffix,h[2]+' '+a,h[3]+' '+t,oldTag);
+  }
+ }
+ const importantNouns=[
+  ['meeting','egtemāʿ','el-egtemāʿ','m'],['appointment','meeʿād','el-meeʿād','m'],['lesson','dars','ed-dars','m'],['exam','emteḥān','el-emteḥān','m'],
+  ['picture','ṣūra','eṣ-ṣūra','f'],['ticket','tazkara','et-tazkara','f']
+ ];
+ for(const [label,tr,def,g] of importantNouns){
+  const n=obj(label,tr,g),a='ال'+n.ar,t=def,u=adj('Important',g),d=g==='m'?w('da'):w('di');
+  add('The '+label+' is important.',a+' '+u[2],t+' '+u[3],impTag);
+  add('The '+label+' is not important.',a+' مش '+u[2],t+' mesh '+u[3],impTag);
+  add('Is the '+label+' important?',a+' '+u[2]+'؟',t+' '+u[3]+'?',impTag);
+  add('Why is the '+label+' important?',a+' '+u[2]+' ليه؟',t+' '+u[3]+' lēh?',impTag);
+  add('This '+label+' is very important.',a+' '+d[2]+' '+u[2]+' أوي',t+' '+d[3]+' '+u[3]+' awi',impTag);
+  if(['meeting','appointment','lesson','exam'].includes(label)){
+   const [oa,ot]=phrase(n,'Important');
+   for(const [enTime,time] of [['today','en-nahārda'],['tomorrow','bokra']]){
+    const day=w(time);
+    add('There is an important '+label+' '+enTime+'.','فيه '+oa+' '+day[2],'feeh '+ot+' '+day[3],impTag);
+    add('Is there an important '+label+' '+enTime+'?','فيه '+oa+' '+day[2]+'؟','feeh '+ot+' '+day[3]+'?',impTag);
+   }
+   for(const [holder,have] of holders){
+    const [en,suffix,verb]=labelParts(holder),h=w(have);
+    add(en+' '+verb+' an important '+label+'.'+suffix,h[2]+' '+oa,h[3]+' '+ot,impTag);
+    if(['I','He','She','We'].includes(en)){
+     const day=w(en==='She'||en==='We'?'bokra':'en-nahārda'),dayEN=day[1].toLowerCase();
+     add(en+' '+verb+' an important '+label+' '+dayEN+'.',h[2]+' '+oa+' '+day[2],h[3]+' '+ot+' '+day[3],impTag);
+    }
+   }
+  }
+  if(['lesson','exam'].includes(label)){
+   const v=adj('Difficult',g);
+   add('The '+label+' is important and difficult.',a+' '+u[2]+' و'+v[2],t+' '+u[3]+' we-'+v[3],impTag);
+   add('The '+label+' is important but not difficult.',a+' '+u[2]+' بس مش '+v[2],t+' '+u[3]+' bass mesh '+v[3],impTag);
+  }
+ }
+ for(const [label,tr,def,g,have] of elderly){
+  const person=adj(oldHuman,g),a='ال'+w(tr)[2]+' ال'+person[2],t=def+' el-'+person[3],h=w(have),u=adj('Important','m');
+  for(const [event,et,day,dt] of [['meeting','egtemāʿ','today','en-nahārda'],['appointment','meeʿād','tomorrow','bokra']]){
+   add('The old '+label+' has an important '+event+' '+day+'.',a+' '+h[2]+' '+w(et)[2]+' '+u[2]+' '+w(dt)[2],t+' '+h[3]+' '+et+' '+u[3]+' '+dt,impTag);
+  }
+ }
+ for(const [name,tr,g,root] of [['My father','abūya','m','Strong'],['My mother','ommi','f','Happy']]){
+  const n=w(tr),a=adj(oldHuman,g),b=adj(root,g);
+  add(name+' is old but '+root.toLowerCase()+'.',n[2]+' '+a[2]+' بس '+b[2],tr+' '+a[3]+' bass '+b[3],oldTag);
+ }
+ const pluralOld=adj(oldHuman,'pl'),strong=adj('Strong','pl');
+ add('They are old but strong.','هم '+pluralOld[2]+' بس '+strong[2],'homma '+pluralOld[3]+' bass '+strong[3],oldTag);
+ const p=adj('Important','pl'),f=adj('Important','f');
+ add('These people are important.','الناس دول '+p[2],'en-nās dol '+p[3],impTag);
+ add('They are important.','هم '+p[2],'homma '+p[3],impTag);
+ add('The picture is very important.','الصورة '+f[2]+' أوي','eṣ-ṣūra '+f[3]+' awi',impTag);
+ for(const [en,have] of [['I','ʿandi'],['He','ʿando'],['She','ʿandaha']]){
+  let h=w(have),u=adj('Important','m'),m=w('egtemāʿ'),ap=w('meeʿād');
+  add(en+(en==='I'?' have':' has')+' an important meeting today and an appointment tomorrow.',h[2]+' '+m[2]+' '+u[2]+' النهارده و'+ap[2]+' بكرة',h[3]+' '+m[3]+' '+u[3]+' en-nahārda we-'+ap[3]+' bokra',impTag);
+ }
+}
+
 const unique=[...new Map(bank.map(x=>[x[1]+'|'+x[3],x])).values()];let queue=[],idx=0,points=0,answered=false,current,mode,selected=[];const legacyKeys={'el-kotob di mesh betāʿtna':'el-kotob dol mesh betūʿna','el-hedūm di betāʿtna':'el-hedūm dol betūʿna','el-hedūm di betāʿet meen?':'el-hedūm dol betūʿ meen?'};const key=q=>q[1]+'|'+(legacyKeys[q[3]]||q[3]);function stats(){let a=Object.values(hist);$('stats').textContent=`${unique.length} sentence targets · ${a.reduce((s,x)=>s+x.total,0)} answers recorded · ${a.filter(x=>x.last===false).length} missed targets`};stats();$('vc').textContent=V.length+' entries';function vocab(){let s=$('search').value.toLowerCase();$('vocab').innerHTML=V.filter(x=>x.slice(1).join(' ').toLowerCase().includes(s)).map(x=>`<div><small>Lesson ${x[0]} · ${esc(x[1])}</small><br><b>${esc(x[3])}</b> · <span class="ar" lang="ar">${esc(x[2])}</span></div>`).join('')};$('search').oninput=vocab;vocab();$('reset').onclick=()=>{if(confirm('Reset all saved practice results?')){hist={};save();stats()}};
 $('start').onclick=()=>{let l=+$('level').value;let pool=shuffle(unique.filter(q=>$('latest').checked?q[0]===l:q[0]<=l));if($('review').checked)pool.sort((a,b)=>Number(hist[key(b)]?.last===false)-Number(hist[key(a)]?.last===false));queue=pool.slice(0,+$('length').value);if(!queue.length){$('diagnostic').style.display='block';$('diagnostic').textContent='No exercises found for these settings.';return}idx=points=0;$('settings').classList.add('hidden');$('quiz').classList.remove('hidden');show();$('quiz').scrollIntoView({block:'start'})};function finish(){ $('quiz').classList.add('hidden');$('settings').classList.remove('hidden');stats();$('stats').textContent=`Session: ${points}/${idx+(answered?1:0)} correct. `+$('stats').textContent};$('quit').onclick=finish;$('next').onclick=()=>{if(idx+1>=queue.length){finish();return}idx++;show()};
 function grade(ok){if(answered)return;answered=true;points+=+ok;let k=key(current),h=hist[k]||{total:0,correct:0};h.total++;h.correct+=+ok;h.last=ok;hist[k]=h;save();$('score').textContent=points+' correct';$('bar').style.width=((idx+1)/queue.length*100)+'%';$('feedback').innerHTML=`<b>${ok?'Correct!':'Review the target answer'}</b>${pair(current[2],current[3])}<p class="muted">Say the complete sentence aloud once more.</p>`;$('next').classList.remove('hidden');$('next').textContent=idx+1===queue.length?'Finish':'Next';$('choices').querySelectorAll('button').forEach(b=>b.disabled=true)}
