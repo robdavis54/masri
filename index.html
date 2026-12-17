@@ -158,7 +158,86 @@ for(const n of nouns.filter(x=>x[4]<=3)){let types=V.filter(x=>x[0]===3&&x[1].en
  }
 }
 
-const unique=[...new Map(bank.map(x=>[x[1]+'|'+x[3],x])).values()];let queue=[],idx=0,points=0,answered=false,current,mode,selected=[];const legacyKeys={'el-kotob di mesh betāʿtna':'el-kotob dol mesh betūʿna','el-hedūm di betāʿtna':'el-hedūm dol betūʿna','el-hedūm di betāʿet meen?':'el-hedūm dol betūʿ meen?'};const key=q=>q[1]+'|'+(legacyKeys[q[3]]||q[3]);function stats(){let a=Object.values(hist);$('stats').textContent=`${unique.length} sentence targets · ${a.reduce((s,x)=>s+x.total,0)} answers recorded · ${a.filter(x=>x.last===false).length} missed targets`};stats();$('vc').textContent=V.length+' entries';function vocab(){let s=$('search').value.toLowerCase();$('vocab').innerHTML=V.filter(x=>x.slice(1).join(' ').toLowerCase().includes(s)).map(x=>`<div><small>Lesson ${x[0]} · ${esc(x[1])}</small><br><b>${esc(x[3])}</b> · <span class="ar" lang="ar">${esc(x[2])}</span></div>`).join('')};$('search').oninput=vocab;vocab();$('reset').onclick=()=>{if(confirm('Reset all saved practice results?')){hist={};save();stats()}};
+
+// Lesson 4 curriculum compaction: remove redundant generated permutations from the
+// active bank, not merely down-weight them. Textbook targets and Lessons 1–3 are
+// protected. The rule groups below apply only to the established Lesson 4 tags.
+function compactLesson4(rows){
+ const id=q=>q[1]+'|'+q[3], clean=t=>t.replace(/[?؟.,،!]+$/g,'').replace(/^we-/,'');
+ const baseKeys=new Set(BASE.map(id)), keep=new Set(rows.filter(q=>q[0]!==4||baseKeys.has(id(q))).map(id));
+ const managed=new Set(['Compound descriptions','Negation','Gender and number','Having and not having','Old people and objects','Importance and appointments','Open and closed','Business availability']);
+ const root=new Map(V.filter(v=>/ \((m|f|pl)\)$/.test(v[1])).map(v=>[v[3],v[1].match(/^(.*) \((m|f|pl)\)$/).slice(1)]));
+ const tokens=q=>q[3].split(/\s+/).map(clean), subject=q=>tokens(q)[0]+(q[1].includes('(f)')?' (f)':q[1].includes('(m)')?' (m)':'');
+ const add=q=>keep.add(id(q)), counts=new Map();
+ const force=new Set(['He is thirsty and hungry.','She is thirsty but not hungry.','He is tired but not sick.','The old man has an old car.','The old woman has an old car.','The old man has a new car.','The old woman has a new book.','I have an important meeting today.','We have an important appointment tomorrow.']);
+ for(const q of rows)if(force.has(q[1])&&q[0]===4)add(q);
+ const group=(items,f)=>{const m=new Map();for(const q of items){const k=f(q);if(!m.has(k))m.set(k,[]);m.get(k).push(q)}return m};
+ const choose=(items,n,gender=false,diversity=subject)=>{
+  const picked=items.filter(q=>keep.has(id(q))), chosenDiv=new Set(picked.map(diversity));
+  const genderOf=q=>{let a=tokens(q).map(t=>root.get(t)).find(v=>v);return a?a[1]:''};
+  function take(pool){
+   const qs=pool.filter(q=>!keep.has(id(q)));
+   qs.sort((a,b)=>(chosenDiv.has(diversity(a))?1:0)-(chosenDiv.has(diversity(b))?1:0)|| (counts.get(diversity(a))||0)-(counts.get(diversity(b))||0));
+   if(!qs.length)return;
+   const q=qs[0];add(q);picked.push(q);chosenDiv.add(diversity(q));counts.set(diversity(q),(counts.get(diversity(q))||0)+1);
+  }
+  if(gender)for(const g of ['m','f','pl'])if(!picked.some(q=>genderOf(q)===g))take(items.filter(q=>genderOf(q)===g));
+  while(picked.length<n&&items.some(q=>!keep.has(id(q))))take(items);
+ };
+ const tagRows=t=>rows.filter(q=>q[0]===4&&q[4]===t);
+ for(const tag of ['Negation','Gender and number']){
+  counts.clear();for(const items of group(tagRows(tag),q=>root.get(tokens(q).at(-1))?.[0]||q[1]).values())choose(items,4,true);
+ }
+ counts.clear();
+ for(const items of group(tagRows('Compound descriptions'),q=>{
+  const w=tokens(q),kind=q[3].includes(' we-')?'and':w.includes('walla')?'or':w.includes('ʿashān')?'because':w.includes('mesh')?'but not':'but';
+  const a=w.flatMap(t=>root.has(t)?[root.get(t)[0]]:[]);return kind+'|'+(kind==='and'?[...a].sort():a).join('|');
+ }).values()){
+  // Conjunction reversal for the same subject adds no new agreement practice.
+  const choices=[...group(items,subject).values()].map(xs=>xs.find(q=>keep.has(id(q)))||xs[0]);
+  choose(choices,4,true);
+ }
+ counts.clear();
+ for(const items of group(tagRows('Having and not having'),q=>tokens(q)[0]).values())choose(items,3,false,q=>tokens(q).slice(1).join(' '));
+ for(const q of tagRows('Old people and objects')){
+  const e=q[1];
+  if(/^(The |Does the )old (man|woman)/.test(e)){
+   const f=e.includes('woman'),noun=e.match(/(?:an old|a new) (\w+)/)?.[1];
+   if(e.includes('but has')){if(/old (car|book),/.test(e))add(q)}
+   else if(/ is /.test(e)){if(e.includes('strong')||e.includes('happy'))add(q)}
+   else if(e.includes('does not have')){if(noun===(f?'phone':'car'))add(q)}
+   else if(e.startsWith('Does')){if((f?['house','bag']:['car','phone']).includes(noun)&&((e.includes('an old'))===(noun==='car'||noun==='bag')))add(q)}
+   else if(noun&&(['car','book'].includes(noun)||(f?['bag','wallet']:['house','computer']).includes(noun)))add(q);
+  }else if(/^(The (man|woman)|My |They are)/.test(e))add(q);
+ }
+ counts.clear();
+ for(const items of group(tagRows('Old people and objects').filter(q=>/^(I|You|He|She|We|They) (have|has) an old /.test(q[1])),q=>tokens(q)[0]).values())choose(items,2,false,q=>tokens(q)[1]);
+ for(const q of tagRows('Importance and appointments')){
+  const e=q[1];
+  if(/These people|They are important|important and difficult|important but not difficult|today and an appointment tomorrow/.test(e)){add(q);continue}
+  if(/^The old /.test(e)){if(/old man.*meeting|old woman.*appointment/.test(e))add(q);continue}
+  if(/^There is|^Is there/.test(e)){if(/meeting today|appointment tomorrow|lesson today|exam tomorrow/.test(e))add(q);continue}
+  if(/^(The|This|Is the|Why is the) /.test(e)){
+   if(/^The (meeting|appointment|picture|ticket) is important\.|^This (meeting|lesson|picture|ticket) is very important\.|^The (meeting|ticket|exam) is not important\.|^Is the (appointment|lesson|picture) important\?|^Why is the (meeting|exam|picture) important\?|^The picture is very important\./.test(e))add(q);
+   continue;
+  }
+ }
+ counts.clear();
+ for(const items of group(tagRows('Importance and appointments').filter(q=>/^(I|You|He|She|We|They) (have|has) an important /.test(q[1])&&!q[1].includes(' and ')),q=>tokens(q)[0]).values())choose(items,2,false,q=>tokens(q)[1]);
+ for(const tag of ['Open and closed','Business availability']){
+  counts.clear();
+  for(const items of group(tagRows(tag),q=>{const w=tokens(q);return w[0]+'|'+w.at(-1)}).values())choose(items,2,false,q=>q[1].startsWith('Is ')?'question':q[1].includes(' not ')?'negative':'affirmative');
+ }
+ for(const q of rows)if(q[0]===4&&!managed.has(q[4]))add(q);
+ // Never lose a vocabulary form that was represented before compaction.
+ const formSet=new Set(V.map(v=>v[3])), forms=q=>tokens(q).flatMap(t=>{if(formSet.has(t))return [t];const bare=t.replace(/^(el-|er-|es-|esh-|et-|ed-|eṣ-|ez-|eḍ-|eṭ-)/,'');return formSet.has(bare)?[bare]:[]});
+ const before=new Set(rows.filter(q=>q[0]===4).flatMap(forms)), after=new Set(rows.filter(q=>q[0]===4&&keep.has(id(q))).flatMap(forms));
+ for(const f of before)if(!after.has(f)){const q=rows.find(q=>q[0]===4&&forms(q).includes(f));if(q){add(q);for(const v of forms(q))after.add(v)}}
+ return rows.filter(q=>keep.has(id(q)));
+}
+
+const unique=compactLesson4([...new Map(bank.map(x=>[x[1]+'|'+x[3],x])).values()]);
+bank.splice(0,bank.length,...unique);let queue=[],idx=0,points=0,answered=false,current,mode,selected=[];const legacyKeys={'el-kotob di mesh betāʿtna':'el-kotob dol mesh betūʿna','el-hedūm di betāʿtna':'el-hedūm dol betūʿna','el-hedūm di betāʿet meen?':'el-hedūm dol betūʿ meen?'};const key=q=>q[1]+'|'+(legacyKeys[q[3]]||q[3]);function stats(){let a=Object.values(hist);$('stats').textContent=`${unique.length} sentence targets · ${a.reduce((s,x)=>s+x.total,0)} answers recorded · ${unique.filter(q=>hist[key(q)]?.last===false).length} missed targets`};stats();$('vc').textContent=V.length+' entries';function vocab(){let s=$('search').value.toLowerCase();$('vocab').innerHTML=V.filter(x=>x.slice(1).join(' ').toLowerCase().includes(s)).map(x=>`<div><small>Lesson ${x[0]} · ${esc(x[1])}</small><br><b>${esc(x[3])}</b> · <span class="ar" lang="ar">${esc(x[2])}</span></div>`).join('')};$('search').oninput=vocab;vocab();$('reset').onclick=()=>{if(confirm('Reset all saved practice results?')){hist={};save();stats()}};
 $('start').onclick=()=>{let l=+$('level').value;let pool=shuffle(unique.filter(q=>$('latest').checked?q[0]===l:q[0]<=l));if($('review').checked)pool.sort((a,b)=>Number(hist[key(b)]?.last===false)-Number(hist[key(a)]?.last===false));queue=pool.slice(0,+$('length').value);if(!queue.length){$('diagnostic').style.display='block';$('diagnostic').textContent='No exercises found for these settings.';return}idx=points=0;$('settings').classList.add('hidden');$('quiz').classList.remove('hidden');show();$('quiz').scrollIntoView({block:'start'})};function finish(){ $('quiz').classList.add('hidden');$('settings').classList.remove('hidden');stats();$('stats').textContent=`Session: ${points}/${idx+(answered?1:0)} correct. `+$('stats').textContent};$('quit').onclick=finish;$('next').onclick=()=>{if(idx+1>=queue.length){finish();return}idx++;show()};
 function grade(ok){if(answered)return;answered=true;points+=+ok;let k=key(current),h=hist[k]||{total:0,correct:0};h.total++;h.correct+=+ok;h.last=ok;hist[k]=h;save();$('score').textContent=points+' correct';$('bar').style.width=((idx+1)/queue.length*100)+'%';$('feedback').innerHTML=`<b>${ok?'Correct!':'Review the target answer'}</b>${pair(current[2],current[3])}<p class="muted">Say the complete sentence aloud once more.</p>`;$('next').classList.remove('hidden');$('next').textContent=idx+1===queue.length?'Finish':'Next';$('choices').querySelectorAll('button').forEach(b=>b.disabled=true)}
 
